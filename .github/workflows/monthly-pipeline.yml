@@ -1,0 +1,67 @@
+name: Monthly pipeline
+
+on:
+  schedule:
+    - cron: "30 16 1 * *"
+  workflow_dispatch:
+    inputs:
+      full_backfill:
+        description: Re-fetch full NSE history from 2021
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: monthly-pipeline
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Update data, validate, screen, track, and backtest
+        env:
+          FULL_BACKFILL: ${{ inputs.full_backfill }}
+        run: |
+          if [ "$FULL_BACKFILL" = "true" ]; then
+            python -m data.scripts.update_all --full-backfill
+          else
+            python -m data.scripts.update_all
+          fi
+      - name: Upload private dashboard artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: monthly-dashboard
+          path: dashboard/monthly_dashboard.html
+          if-no-files-found: error
+          retention-days: 90
+      - name: Upload validation and provider logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: monthly-pipeline-logs
+          path: data/logs/
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Commit validated data and research outputs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/datasets data/universes data/logs screener/tracker backtests/results
+          if ! git diff --cached --quiet; then
+            git commit -m "Update monthly market data and screener results"
+            git push origin HEAD:main
+          fi

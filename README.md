@@ -1,0 +1,71 @@
+# Monthly Screener
+
+A private monthly market-data pipeline, signal screener, position tracker, backtest, and downloadable offline dashboard for US equities, NSE equities, and crypto.
+
+## What runs each month
+
+The GitHub Actions workflow runs at **10:00 p.m. Asia/Kolkata on the 1st** (`30 16 1 * *` UTC), and can also be started with **Actions → Monthly pipeline → Run workflow**. It updates monthly bars and current universes, validates all three datasets, evaluates strategies, appends idempotent tracker events, and builds a self-contained HTML dashboard. A validation failure stops the run before tracker, backtest, or dashboard outputs are updated.
+
+The dashboard is uploaded as a private GitHub Actions artifact; it is not hosted publicly. Open the successful workflow run and download the `monthly-dashboard` artifact. Generated datasets, universes, logs, tracker history, and backtest outputs are committed to this private repository so future runs have a persistent baseline.
+
+## Strategies and tracking rules
+
+* **Monthly Coppock** (US, NSE, Crypto): monthly Coppock crosses above zero from at/below zero, and Close is above EMA21. Coppock is WMA(11) of ROC(10) + ROC(14); minimum history is 25 observations for equities and 36 for crypto. This source screener defines an entry signal, but no live position exit. The tracker therefore records its signal events only and does not invent exits.
+* **Coppock Challenger / Strategy B** (US, NSE): Coppock crosses above zero, Close > EMA21, Coppock > 5, and Close is no more than 30% above EMA21. Entries execute at the next calendar month's Open; the position exits when a monthly Close is below EMA21, at the following calendar month's Open. Missing calendar months are not bridged. These are the source backtest rules. The live tracker has no forced liquidation; the historical backtest uses a dataset-end mark for still-open positions.
+
+Signal history and Strategy B entry/exit events are keyed by market, strategy, symbol, event type, signal month, and execution month, so rerunning a month does not duplicate records. The backtest uses the same indicator, entry, and exit definitions as the challenger.
+
+## Data sources and limitations
+
+| Market | Universe and monthly prices | Limitations |
+|---|---|---|
+| US | Nasdaq Trader symbol directories; Yahoo Finance monthly OHLCV | Current active symbols only; delisted securities and historical universe membership are not reconstructed. |
+| NSE | NSE EQ-series bhavcopies aggregated into monthly OHLCV | Current EQ snapshot only; no point-in-time membership and no adjusted OHLC. The initial history backfill starts in 2021 and can take several minutes. |
+| Crypto | Current CoinGecko top 100 by market cap; Yahoo Finance monthly USD pairs | Current membership only; historical top-100 constituents and complete Yahoo coverage are not guaranteed. |
+
+Only completed calendar months are retained. Data is research-grade, not survivorship-bias-free; review download and quality logs before relying on backtest results. NSE prices are not corporate-action adjusted. Do not mix adjusted and unadjusted OHLC in return calculations. GitHub rejects individual files above 100 MB; check dataset sizes before committing unusually large histories.
+
+## Repository layout
+
+```text
+data/
+  datasets/       Monthly OHLCV CSVs
+  universes/      Current symbol snapshots
+  logs/           Download and validation reports
+  scripts/        Universe builders, downloaders, validation, pipeline runner
+screener/
+  strategies/     Coppock and Strategy B signal definitions
+  tracker/        Idempotent event history and current positions
+backtests/
+  strategies/     Historical Strategy B backtest
+  results/        Trade ledger, monthly returns, summary
+dashboard/        Offline HTML dashboard generator
+config/           Market, history, and strategy settings
+tests/            Focused unit tests
+.github/workflows/ Scheduled and manual pipeline
+```
+
+## Local use
+
+Requires Python 3.11 or newer.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
+python -m data.scripts.update_all
+```
+
+On the initial run, the current universes and monthly histories are fetched from the providers. The pipeline requires network access to Nasdaq Trader, NSE archives, CoinGecko, and Yahoo Finance. To regenerate only the dashboard from already validated outputs, run `python -m dashboard.generate`.
+
+## Outputs
+
+* `data/datasets/{us,nse,crypto}_monthly.csv`
+* `data/universes/{us,nse,crypto}_universe.csv`
+* `data/logs/quality_report.csv` and provider failure/download summaries
+* `screener/tracker/event_history.csv`, `current_positions.csv`, and `signals.csv`
+* `backtests/results/{trades,monthly_returns,summary}.csv`
+* `dashboard/monthly_dashboard.html` (workflow artifact; intentionally ignored by Git)
+
+Telegram notifications are not enabled by default. If added, configure them as repository Actions secrets and require explicit opt-in; never store tokens in code or data.

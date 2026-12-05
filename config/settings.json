@@ -1,0 +1,35 @@
+{
+  "timezone": "Asia/Kolkata",
+  "history_start_date": "2021-01-01",
+  "markets": {
+    "us": {
+      "dataset": "data/datasets/us_monthly.csv",
+      "universe": "data/universes/us_universe.csv",
+      "enabled": true
+    },
+    "nse": {
+      "dataset": "data/datasets/nse_monthly.csv",
+      "universe": "data/universes/nse_universe.csv",
+      "enabled": true
+    },
+    "crypto": {
+      "dataset": "data/datasets/crypto_monthly.csv",
+      "universe": "data/universes/crypto_universe.csv",
+      "enabled": true
+    }
+  },
+  "strategy": {
+    "ema_length": 21,
+    "roc_short": 10,
+    "roc_long": 14,
+    "coppock_wma": 11,
+    "minimum_history_equities": 25,
+    "minimum_history_crypto": 36,
+    "challenger_minimum_coppock": 5.0,
+    "challenger_max_distance_from_ema_pct": 30.0
+  },
+  "updates": {
+    "download_retries": 3,
+    "us_batch_size": 100
+  }
+}
