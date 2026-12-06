@@ -13,6 +13,37 @@ from data.scripts.paths import DATASETS, LOGS, OUTPUT_COLUMNS, SETTINGS, UNIVERS
 TIMEZONE = ZoneInfo("Asia/Kolkata")
 
 
+def _history_request_start(previous: pd.DataFrame, history_start: str) -> str:
+    configured_start = pd.Timestamp(history_start)
+    if previous.empty:
+        return configured_start.strftime("%Y-%m-%d")
+    dates = pd.to_datetime(previous["Date"], errors="coerce")
+    earliest = dates.min()
+    if pd.isna(earliest) or earliest.to_period("M") > configured_start.to_period("M"):
+        return configured_start.strftime("%Y-%m-%d")
+    latest = dates.max()
+    if pd.isna(latest):
+        return configured_start.strftime("%Y-%m-%d")
+    incremental_start = (latest.to_period("M") - 2).start_time
+    return max(configured_start, incremental_start).strftime("%Y-%m-%d")
+
+
+def _filter_valid_ohlc(frame: pd.DataFrame) -> pd.DataFrame:
+    if frame.empty:
+        return frame
+    data = frame.copy()
+    for column in ("Open", "High", "Low", "Close"):
+        data[column] = pd.to_numeric(data[column], errors="coerce")
+    prices = data[["Open", "High", "Low", "Close"]]
+    valid = (
+        prices.notna().all(axis=1)
+        & (prices > 0).all(axis=1)
+        & (prices["High"] >= prices[["Open", "Close", "Low"]].max(axis=1))
+        & (prices["Low"] <= prices[["Open", "Close", "High"]].min(axis=1))
+    )
+    return data.loc[valid]
+
+
 def _extract_ticker(downloaded: pd.DataFrame, ticker: str) -> pd.DataFrame:
     if downloaded is None or downloaded.empty:
         return pd.DataFrame()
@@ -41,7 +72,8 @@ def _normalize(frame: pd.DataFrame, symbol: str, current_month: pd.Timestamp) ->
     frame = frame[frame["Date"].notna() & (frame["Date"] < current_month)]
     for column in ["Open", "High", "Low", "Close", "Adj Close", "Volume"]:
         frame[column] = pd.to_numeric(frame[column], errors="coerce")
-    return frame.dropna(subset=["Open", "High", "Low", "Close"])[OUTPUT_COLUMNS]
+    frame = frame.dropna(subset=["Open", "High", "Low", "Close"])
+    return _filter_valid_ohlc(frame[OUTPUT_COLUMNS])
 
 
 def download() -> pd.DataFrame:
@@ -55,11 +87,7 @@ def download() -> pd.DataFrame:
         raise ValueError("US universe must contain Symbol and Yahoo_Symbol.")
     output = DATASETS / "us_monthly.csv"
     previous = pd.read_csv(output, parse_dates=["Date"]) if output.exists() else pd.DataFrame(columns=OUTPUT_COLUMNS)
-    start = settings["history_start_date"]
-    if not previous.empty:
-        latest = pd.to_datetime(previous["Date"], errors="coerce").max()
-        if pd.notna(latest):
-            start = max(start, (latest.to_period("M") - 2).start_time.strftime("%Y-%m-%d"))
+    start = _history_request_start(previous, settings["history_start_date"])
     current_month = pd.Timestamp(datetime.now(TIMEZONE).date()).to_period("M").to_timestamp()
     end = current_month.strftime("%Y-%m-%d")
     batch_size = int(settings["updates"]["us_batch_size"])
@@ -99,6 +127,7 @@ def download() -> pd.DataFrame:
         combined["Date"] = pd.to_datetime(combined["Date"], errors="coerce")
         combined = combined.dropna(subset=["Date", "Symbol"])
         combined = combined.drop_duplicates(["Date", "Symbol"], keep="last").sort_values(["Symbol", "Date"])
+        combined = _filter_valid_ohlc(combined)
     DATASETS.mkdir(parents=True, exist_ok=True)
     combined.to_csv(output, index=False)
     LOGS.mkdir(parents=True, exist_ok=True)

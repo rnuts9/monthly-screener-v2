@@ -3,12 +3,12 @@ FIGR_HELOC-USD,ValueError: No monthly bars returned
 HYPE-USD,ValueError: No monthly bars returned
 USDS-USD,ValueError: No monthly bars returned
 USDE-USD,ValueError: No monthly bars returned
-BTW-USD,ValueError: No monthly bars returned
 CC-USD,ValueError: No monthly bars returned
-USDY-USD,ValueError: No monthly bars returned
+BTW-USD,ValueError: No monthly bars returned
 SUI-USD,ValueError: No monthly bars returned
-USYC-USD,ValueError: No monthly bars returned
 UNI-USD,ValueError: No monthly bars returned
+USDY-USD,ValueError: No monthly bars returned
+USYC-USD,ValueError: No monthly bars returned
 EURSAFO-USD,ValueError: No monthly bars returned
 USD1-USD,ValueError: No monthly bars returned
 TAO-USD,ValueError: No monthly bars returned
@@ -26,6 +26,5 @@ JAAA-USD,ValueError: No monthly bars returned
 PI-USD,ValueError: No monthly bars returned
 PEARL-USD,ValueError: No monthly bars returned
 LIT-USD,ValueError: No monthly bars returned
-币安人生-USD,ValueError: No monthly bars returned
 EUTBL-USD,ValueError: No monthly bars returned
-SOFID-USD,ValueError: No monthly bars returned
+币安人生-USD,ValueError: No monthly bars returned

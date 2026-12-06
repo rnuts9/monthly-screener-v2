@@ -8,8 +8,9 @@ import pandas as pd
 
 from dashboard.generate import generate_dashboard
 from data.scripts.validate_data import validate_frames
+from data.scripts.download_us_monthly import _filter_valid_ohlc, _history_request_start
 from data.scripts.download_crypto_monthly import filter_valid_ohlc
-from data.scripts.download_nse_monthly import normalize_monthly
+from data.scripts.download_nse_monthly import _download_window, normalize_monthly
 from screener.strategies.coppock import calculate_indicators, calculate_wma
 from screener.tracker.position_tracker import derive_challenger_events, persist_tracker
 
@@ -98,6 +99,56 @@ class TrackerTests(unittest.TestCase):
 
 
 class ValidationAndDashboardTests(unittest.TestCase):
+    def test_us_existing_dataset_requests_earlier_configured_history(self):
+        previous = pd.DataFrame(
+            {"Date": pd.to_datetime(["2021-01-31", "2026-11-30"])}
+        )
+        self.assertEqual(
+            _history_request_start(previous, "2020-01-01"), "2020-01-01"
+        )
+
+    def test_us_refresh_uses_small_overlap_after_history_is_complete(self):
+        previous = pd.DataFrame(
+            {"Date": pd.to_datetime(["2020-01-31", "2026-11-30"])}
+        )
+        self.assertEqual(
+            _history_request_start(previous, "2020-01-01"), "2026-09-01"
+        )
+
+    def test_nse_backfill_stops_at_existing_history_boundary(self):
+        previous = pd.DataFrame(
+            {"Date": pd.to_datetime(["2021-01-29", "2026-11-30"])}
+        )
+        start, end = _download_window(
+            previous, pd.Timestamp("2020-01-01").date(),
+            pd.Timestamp("2026-12-05").date(), False,
+        )
+        self.assertEqual(start.isoformat(), "2020-01-01")
+        self.assertEqual(end.isoformat(), "2021-01-28")
+
+    def test_nse_incremental_refresh_starts_after_existing_history(self):
+        previous = pd.DataFrame(
+            {"Date": pd.to_datetime(["2020-01-31", "2026-11-30"])}
+        )
+        start, end = _download_window(
+            previous, pd.Timestamp("2020-01-01").date(),
+            pd.Timestamp("2026-12-05").date(), False,
+        )
+        self.assertEqual(start.isoformat(), "2026-12-01")
+        self.assertEqual(end.isoformat(), "2026-12-05")
+
+    def test_us_backfill_removes_invalid_legacy_ohlc_rows(self):
+        frame = pd.DataFrame(
+            [
+                {"Date": "2020-01-31", "Symbol": "ABC",
+                 "Open": 10, "High": 12, "Low": 9, "Close": 11},
+                {"Date": "2020-02-29", "Symbol": "XYZ",
+                 "Open": 10, "High": 12, "Low": 0, "Close": 11},
+            ]
+        )
+        cleaned = _filter_valid_ohlc(frame)
+        self.assertEqual(cleaned["Symbol"].tolist(), ["ABC"])
+
     def test_nse_monthly_cleanup_keeps_latest_observation_per_symbol(self):
         frame = pd.DataFrame(
             [

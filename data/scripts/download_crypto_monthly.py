@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -8,7 +9,7 @@ import pandas as pd
 import requests
 import yfinance as yf
 
-from data.scripts.paths import DATASETS, LOGS, OUTPUT_COLUMNS, UNIVERSES
+from data.scripts.paths import DATASETS, LOGS, OUTPUT_COLUMNS, SETTINGS, UNIVERSES
 
 COINGECKO = "https://api.coingecko.com/api/v3"
 TIMEZONE = ZoneInfo("Asia/Kolkata")
@@ -59,13 +60,15 @@ def download() -> pd.DataFrame:
     universe = build_universe()
     output = DATASETS / "crypto_monthly.csv"
     previous = pd.read_csv(output, parse_dates=["Date"]) if output.exists() else pd.DataFrame(columns=OUTPUT_COLUMNS)
+    with SETTINGS.open(encoding="utf-8") as handle:
+        history_start = json.load(handle)["history_start_date"]
     current_month = pd.Timestamp(datetime.now(TIMEZONE).date()).to_period("M").to_timestamp()
     fresh, failures = [], []
     for item in universe.to_dict("records"):
         ticker = item["Yahoo_Symbol"]
         try:
             frame = yf.download(
-                ticker, start="2021-01-01", end=current_month.strftime("%Y-%m-%d"),
+                ticker, start=history_start, end=current_month.strftime("%Y-%m-%d"),
                 interval="1mo", auto_adjust=False, actions=False, progress=False,
                 timeout=30, multi_level_index=False,
             )

@@ -11,7 +11,7 @@ import requests
 
 from data.scripts.paths import DATASETS, LOGS, OUTPUT_COLUMNS, UNIVERSES
 
-START = date(2021, 1, 1)
+START = date(2020, 1, 1)
 LEGACY_CUTOVER = date(2024, 7, 8)
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36",
@@ -70,6 +70,27 @@ def normalize_monthly(frame: pd.DataFrame) -> pd.DataFrame:
     return data[OUTPUT_COLUMNS]
 
 
+def _download_window(
+    previous: pd.DataFrame,
+    start_date: date,
+    end_date: date,
+    full_backfill: bool,
+) -> tuple[date, date]:
+    if full_backfill or previous.empty or "Date" not in previous.columns:
+        return start_date, end_date
+    dates = pd.to_datetime(previous["Date"], errors="coerce")
+    earliest, latest = dates.min(), dates.max()
+    if pd.isna(earliest) or earliest.to_period("M") > pd.Period(start_date, freq="M"):
+        backfill_end = (
+            end_date if pd.isna(earliest)
+            else min(end_date, earliest.date() - timedelta(days=1))
+        )
+        return start_date, backfill_end
+    if pd.isna(latest):
+        return start_date, end_date
+    return max(start_date, latest.date() + timedelta(days=1)), end_date
+
+
 def update_universe(session: requests.Session) -> None:
     for offset in range(1, 46):
         day = date.today() - timedelta(days=offset)
@@ -99,14 +120,14 @@ def download(full_backfill: bool = False) -> pd.DataFrame:
     update_universe(session)
     if output.exists():
         previous = pd.read_csv(output, parse_dates=["Date"])
-        latest = previous["Date"].max()
-        start = START if full_backfill or pd.isna(latest) else max(START, latest.date() + timedelta(days=1))
     else:
         previous = pd.DataFrame(columns=OUTPUT_COLUMNS)
-        start = START
+    start, end = _download_window(
+        previous, START, date.today() - timedelta(days=1), full_backfill
+    )
     rows, failures = [], []
     current_month = pd.Timestamp(date.today()).to_period("M")
-    for day in pd.date_range(start, date.today() - timedelta(days=1), freq="B"):
+    for day in pd.date_range(start, end, freq="B"):
         day_date = day.date()
         reason = ""
         for attempt in range(3):

@@ -1,6 +1,6 @@
 {
   "timezone": "Asia/Kolkata",
-  "history_start_date": "2021-01-01",
+  "history_start_date": "2020-01-01",
   "markets": {
     "us": {
       "dataset": "data/datasets/us_monthly.csv",

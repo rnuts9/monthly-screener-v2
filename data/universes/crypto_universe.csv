@@ -1,101 +1,101 @@
 CoinGecko_ID,Symbol,Name,Yahoo_Symbol,Market_Cap_Rank,Universe_As_Of
-bitcoin,BTC,Bitcoin,BTC-USD,1,2026-12-05
-tether,USDT,Tether,USDT-USD,2,2026-12-05
-ethereum,ETH,Ethereum,ETH-USD,3,2026-12-05
-usd-coin,USDC,USDC,USDC-USD,4,2026-12-05
-binancecoin,BNB,BNB,BNB-USD,5,2026-12-05
-ripple,XRP,XRP,XRP-USD,6,2026-12-05
-solana,SOL,Solana,SOL-USD,7,2026-12-05
-figure-heloc,FIGR_HELOC,Figure Heloc,FIGR_HELOC-USD,8,2026-12-05
-tron,TRX,TRON,TRX-USD,9,2026-12-05
-zcash,ZEC,Zcash,ZEC-USD,10,2026-12-05
-hyperliquid,HYPE,Hyperliquid,HYPE-USD,11,2026-12-05
-leo-token,LEO,LEO Token,LEO-USD,12,2026-12-05
-dogecoin,DOGE,Dogecoin,DOGE-USD,13,2026-12-05
-usds,USDS,USDS,USDS-USD,14,2026-12-05
-chainlink,LINK,Chainlink,LINK-USD,15,2026-12-05
-whitebit,WBT,WhiteBIT Coin,WBT-USD,16,2026-12-05
-ethena-usde,USDE,Ethena USDe,USDE-USD,17,2026-12-05
-monero,XMR,Monero,XMR-USD,18,2026-12-05
-cardano,ADA,Cardano,ADA-USD,19,2026-12-05
-dai,DAI,Dai,DAI-USD,20,2026-12-05
-stellar,XLM,Stellar,XLM-USD,21,2026-12-05
-near,NEAR,NEAR Protocol,NEAR-USD,22,2026-12-05
-bitcoin-cash,BCH,Bitcoin Cash,BCH-USD,23,2026-12-05
-bitway,BTW,Bitway,BTW-USD,24,2026-12-05
-tether-gold,XAUT,Tether Gold,XAUT-USD,25,2026-12-05
-ripple-usd,RLUSD,Ripple USD,RLUSD-USD,26,2026-12-05
-canton-network,CC,Canton,CC-USD,27,2026-12-05
-litecoin,LTC,Litecoin,LTC-USD,28,2026-12-05
-global-dollar,USDG,Global Dollar,USDG-USD,29,2026-12-05
-ondo-us-dollar-yield,USDY,Ondo US Dollar Yield,USDY-USD,30,2026-12-05
-avalanche-2,AVAX,Avalanche,AVAX-USD,31,2026-12-05
-paypal-usd,PYUSD,PayPal USD,PYUSD-USD,32,2026-12-05
-sui,SUI,Sui,SUI-USD,33,2026-12-05
-hashnote-usyc,USYC,Circle USYC,USYC-USD,34,2026-12-05
-uniswap,UNI,Uniswap,UNI-USD,35,2026-12-05
-spiko-amundi-overnight-swap-fund-eur,EURSAFO,Spiko Amundi Overnight Swap Fund (EUR),EURSAFO-USD,36,2026-12-05
-usd1-wlfi,USD1,USD1,USD1-USD,37,2026-12-05
-the-open-network,GRAM,Gram (prev. Toncoin),GRAM-USD,38,2026-12-05
-hedera-hashgraph,HBAR,Hedera,HBAR-USD,39,2026-12-05
-shiba-inu,SHIB,Shiba Inu,SHIB-USD,40,2026-12-05
-pax-gold,PAXG,PAX Gold,PAXG-USD,41,2026-12-05
-bittensor,TAO,Bittensor,TAO-USD,42,2026-12-05
-blackrock-usd-institutional-digital-liquidity-fund,BUIDL,BlackRock USD Institutional Digital Liquidity Fund,BUIDL-USD,43,2026-12-05
-quant-network,QNT,Quant,QNT-USD,44,2026-12-05
-united-stables,U,United Stables,U-USD,45,2026-12-05
-crypto-com-chain,CRO,Cronos,CRO-USD,46,2026-12-05
-open-usd,OUSD,Open USD,OUSD-USD,47,2026-12-05
-falcon-finance,USDF,Falcon USD,USDF-USD,48,2026-12-05
-okb,OKB,OKB,OKB-USD,49,2026-12-05
-usdd,USDD,USDD,USDD-USD,50,2026-12-05
-bfusd,BFUSD,BFUSD,BFUSD-USD,51,2026-12-05
-pepe,PEPE,Pepe,PEPE-USD,52,2026-12-05
-ethena,ENA,Ethena,ENA-USD,53,2026-12-05
-aave,AAVE,Aave,AAVE-USD,54,2026-12-05
-venice-token,VVV,Venice Token,VVV-USD,55,2026-12-05
-htx-dao,HTX,HTX DAO,HTX-USD,56,2026-12-05
-just,JST,JUST,JST-USD,57,2026-12-05
-memecore,M,MemeCore,M-USD,58,2026-12-05
-ondo-finance,ONDO,Ondo,ONDO-USD,59,2026-12-05
-rain,RAIN,Rain,RAIN-USD,60,2026-12-05
-sky,SKY,Sky,SKY-USD,61,2026-12-05
-algorand,ALGO,Algorand,ALGO-USD,62,2026-12-05
-usdgo,USDGO,USDGO,USDGO-USD,63,2026-12-05
-aster-2,ASTER,Aster,ASTER-USD,64,2026-12-05
-morpho,MORPHO,Morpho,MORPHO-USD,65,2026-12-05
-bitget-token,BGB,Bitget Token,BGB-USD,66,2026-12-05
-mantle,MNT,Mantle,MNT-USD,67,2026-12-05
-polkadot,DOT,Polkadot,DOT-USD,68,2026-12-05
-internet-computer,ICP,Internet Computer,ICP-USD,69,2026-12-05
-pieverse,PIEVERSE,Pieverse,PIEVERSE-USD,70,2026-12-05
-pump-fun,PUMP,Pump.fun,PUMP-USD,71,2026-12-05
-midnight-3,NIGHT,Midnight,NIGHT-USD,72,2026-12-05
-worldcoin-wld,WLD,Worldcoin,WLD-USD,73,2026-12-05
-gatechain-token,GT,Gate,GT-USD,74,2026-12-05
-gho,GHO,GHO,GHO-USD,75,2026-12-05
-arbitrum,ARB,Arbitrum,ARB-USD,76,2026-12-05
-ethereum-classic,ETC,Ethereum Classic,ETC-USD,77,2026-12-05
-superstate-short-duration-us-government-securities-fund-ustb,USTB,Invesco Short Duration US Government Securities Fund,USTB-USD,78,2026-12-05
-polygon-ecosystem-token,POL,POL (ex-MATIC),POL-USD,79,2026-12-05
-janus-henderson-anemoy-aaa-clo-fund,JAAA,Janus Henderson Anemoy AAA CLO Fund,JAAA-USD,80,2026-12-05
-jupiter-exchange-solana,JUP,Jupiter,JUP-USD,81,2026-12-05
-kucoin-shares,KCS,KuCoin,KCS-USD,82,2026-12-05
-kaspa,KAS,Kaspa,KAS-USD,83,2026-12-05
-render-token,RENDER,Render,RENDER-USD,84,2026-12-05
-beldex,BDX,Beldex,BDX-USD,85,2026-12-05
-pi-network,PI,Pi Network,PI-USD,86,2026-12-05
-usual-usd,USD0,Usual USD,USD0-USD,87,2026-12-05
-pearl-2,PEARL,Pearl,PEARL-USD,88,2026-12-05
-cosmos,ATOM,Cosmos Hub,ATOM-USD,89,2026-12-05
-lighter,LIT,Lighter,LIT-USD,90,2026-12-05
-euro-coin,EURC,EURC,EURC-USD,91,2026-12-05
-bianrensheng,币安人生,币安人生 (BinanceLife),币安人生-USD,92,2026-12-05
-true-usd,TUSD,TrueUSD,TUSD-USD,93,2026-12-05
-eutbl,EUTBL,Spiko EU T-Bills Money Market Fund,EUTBL-USD,94,2026-12-05
-injective-protocol,INJ,Injective,INJ-USD,95,2026-12-05
-xdce-crowd-sale,XDC,XDC Network,XDC-USD,96,2026-12-05
-nexo,NEXO,NEXO,NEXO-USD,97,2026-12-05
-pancakeswap-token,CAKE,PancakeSwap,CAKE-USD,98,2026-12-05
-sofiusd,SOFID,SoFiUSD,SOFID-USD,99,2026-12-05
-ether-fi,ETHFI,Ether.fi,ETHFI-USD,100,2026-12-05
+bitcoin,BTC,Bitcoin,BTC-USD,1,2026-12-06
+ethereum,ETH,Ethereum,ETH-USD,2,2026-12-06
+tether,USDT,Tether,USDT-USD,3,2026-12-06
+usd-coin,USDC,USDC,USDC-USD,4,2026-12-06
+binancecoin,BNB,BNB,BNB-USD,5,2026-12-06
+ripple,XRP,XRP,XRP-USD,6,2026-12-06
+solana,SOL,Solana,SOL-USD,7,2026-12-06
+figure-heloc,FIGR_HELOC,Figure Heloc,FIGR_HELOC-USD,8,2026-12-06
+tron,TRX,TRON,TRX-USD,9,2026-12-06
+hyperliquid,HYPE,Hyperliquid,HYPE-USD,10,2026-12-06
+zcash,ZEC,Zcash,ZEC-USD,11,2026-12-06
+leo-token,LEO,LEO Token,LEO-USD,12,2026-12-06
+dogecoin,DOGE,Dogecoin,DOGE-USD,13,2026-12-06
+usds,USDS,USDS,USDS-USD,14,2026-12-06
+chainlink,LINK,Chainlink,LINK-USD,15,2026-12-06
+whitebit,WBT,WhiteBIT Coin,WBT-USD,16,2026-12-06
+monero,XMR,Monero,XMR-USD,17,2026-12-06
+ethena-usde,USDE,Ethena USDe,USDE-USD,18,2026-12-06
+cardano,ADA,Cardano,ADA-USD,19,2026-12-06
+dai,DAI,Dai,DAI-USD,20,2026-12-06
+stellar,XLM,Stellar,XLM-USD,21,2026-12-06
+near,NEAR,NEAR Protocol,NEAR-USD,22,2026-12-06
+bitcoin-cash,BCH,Bitcoin Cash,BCH-USD,23,2026-12-06
+tether-gold,XAUT,Tether Gold,XAUT-USD,24,2026-12-06
+canton-network,CC,Canton,CC-USD,25,2026-12-06
+bitway,BTW,Bitway,BTW-USD,26,2026-12-06
+ripple-usd,RLUSD,Ripple USD,RLUSD-USD,27,2026-12-06
+litecoin,LTC,Litecoin,LTC-USD,28,2026-12-06
+global-dollar,USDG,Global Dollar,USDG-USD,29,2026-12-06
+avalanche-2,AVAX,Avalanche,AVAX-USD,30,2026-12-06
+sui,SUI,Sui,SUI-USD,31,2026-12-06
+uniswap,UNI,Uniswap,UNI-USD,32,2026-12-06
+ondo-us-dollar-yield,USDY,Ondo US Dollar Yield,USDY-USD,33,2026-12-06
+the-open-network,GRAM,Gram (prev. Toncoin),GRAM-USD,34,2026-12-06
+paypal-usd,PYUSD,PayPal USD,PYUSD-USD,35,2026-12-06
+hashnote-usyc,USYC,Circle USYC,USYC-USD,36,2026-12-06
+hedera-hashgraph,HBAR,Hedera,HBAR-USD,37,2026-12-06
+spiko-amundi-overnight-swap-fund-eur,EURSAFO,Spiko Amundi Overnight Swap Fund (EUR),EURSAFO-USD,38,2026-12-06
+usd1-wlfi,USD1,USD1,USD1-USD,39,2026-12-06
+shiba-inu,SHIB,Shiba Inu,SHIB-USD,40,2026-12-06
+bittensor,TAO,Bittensor,TAO-USD,41,2026-12-06
+crypto-com-chain,CRO,Cronos,CRO-USD,42,2026-12-06
+quant-network,QNT,Quant,QNT-USD,43,2026-12-06
+pax-gold,PAXG,PAX Gold,PAXG-USD,44,2026-12-06
+blackrock-usd-institutional-digital-liquidity-fund,BUIDL,BlackRock USD Institutional Digital Liquidity Fund,BUIDL-USD,45,2026-12-06
+united-stables,U,United Stables,U-USD,46,2026-12-06
+okb,OKB,OKB,OKB-USD,47,2026-12-06
+open-usd,OUSD,Open USD,OUSD-USD,48,2026-12-06
+pepe,PEPE,Pepe,PEPE-USD,49,2026-12-06
+falcon-finance,USDF,Falcon USD,USDF-USD,50,2026-12-06
+usdd,USDD,USDD,USDD-USD,51,2026-12-06
+bfusd,BFUSD,BFUSD,BFUSD-USD,52,2026-12-06
+aave,AAVE,Aave,AAVE-USD,53,2026-12-06
+ethena,ENA,Ethena,ENA-USD,54,2026-12-06
+memecore,M,MemeCore,M-USD,55,2026-12-06
+venice-token,VVV,Venice Token,VVV-USD,56,2026-12-06
+htx-dao,HTX,HTX DAO,HTX-USD,57,2026-12-06
+just,JST,JUST,JST-USD,58,2026-12-06
+ondo-finance,ONDO,Ondo,ONDO-USD,59,2026-12-06
+algorand,ALGO,Algorand,ALGO-USD,60,2026-12-06
+rain,RAIN,Rain,RAIN-USD,61,2026-12-06
+sky,SKY,Sky,SKY-USD,62,2026-12-06
+aster-2,ASTER,Aster,ASTER-USD,63,2026-12-06
+usdgo,USDGO,USDGO,USDGO-USD,64,2026-12-06
+bitget-token,BGB,Bitget Token,BGB-USD,65,2026-12-06
+internet-computer,ICP,Internet Computer,ICP-USD,66,2026-12-06
+polkadot,DOT,Polkadot,DOT-USD,67,2026-12-06
+mantle,MNT,Mantle,MNT-USD,68,2026-12-06
+morpho,MORPHO,Morpho,MORPHO-USD,69,2026-12-06
+pieverse,PIEVERSE,Pieverse,PIEVERSE-USD,70,2026-12-06
+arbitrum,ARB,Arbitrum,ARB-USD,71,2026-12-06
+pump-fun,PUMP,Pump.fun,PUMP-USD,72,2026-12-06
+superstate-short-duration-us-government-securities-fund-ustb,USTB,Invesco Short Duration US Government Securities Fund,USTB-USD,73,2026-12-06
+worldcoin-wld,WLD,Worldcoin,WLD-USD,74,2026-12-06
+gho,GHO,GHO,GHO-USD,75,2026-12-06
+midnight-3,NIGHT,Midnight,NIGHT-USD,76,2026-12-06
+gatechain-token,GT,Gate,GT-USD,77,2026-12-06
+ethereum-classic,ETC,Ethereum Classic,ETC-USD,78,2026-12-06
+jupiter-exchange-solana,JUP,Jupiter,JUP-USD,79,2026-12-06
+kaspa,KAS,Kaspa,KAS-USD,80,2026-12-06
+polygon-ecosystem-token,POL,POL (ex-MATIC),POL-USD,81,2026-12-06
+kucoin-shares,KCS,KuCoin,KCS-USD,82,2026-12-06
+janus-henderson-anemoy-aaa-clo-fund,JAAA,Janus Henderson Anemoy AAA CLO Fund,JAAA-USD,83,2026-12-06
+render-token,RENDER,Render,RENDER-USD,84,2026-12-06
+beldex,BDX,Beldex,BDX-USD,85,2026-12-06
+pi-network,PI,Pi Network,PI-USD,86,2026-12-06
+cosmos,ATOM,Cosmos Hub,ATOM-USD,87,2026-12-06
+pearl-2,PEARL,Pearl,PEARL-USD,88,2026-12-06
+starknet,STRK,Starknet,STRK-USD,89,2026-12-06
+lighter,LIT,Lighter,LIT-USD,90,2026-12-06
+injective-protocol,INJ,Injective,INJ-USD,91,2026-12-06
+usual-usd,USD0,Usual USD,USD0-USD,92,2026-12-06
+euro-coin,EURC,EURC,EURC-USD,93,2026-12-06
+nexo,NEXO,NEXO,NEXO-USD,94,2026-12-06
+xdce-crowd-sale,XDC,XDC Network,XDC-USD,95,2026-12-06
+true-usd,TUSD,TrueUSD,TUSD-USD,96,2026-12-06
+eutbl,EUTBL,Spiko EU T-Bills Money Market Fund,EUTBL-USD,97,2026-12-06
+pancakeswap-token,CAKE,PancakeSwap,CAKE-USD,98,2026-12-06
+bianrensheng,币安人生,币安人生 (BinanceLife),币安人生-USD,99,2026-12-06
+a7a5,A7A5,A7A5,A7A5-USD,100,2026-12-06

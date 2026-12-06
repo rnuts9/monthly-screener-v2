@@ -19,11 +19,11 @@ Signal history and Strategy B entry/exit events are keyed by market, strategy, s
 
 | Market | Universe and monthly prices | Limitations |
 |---|---|---|
-| US | Nasdaq Trader symbol directories; Yahoo Finance monthly OHLCV | Current active symbols only; delisted securities and historical universe membership are not reconstructed. |
-| NSE | NSE EQ-series bhavcopies aggregated into monthly OHLCV | Current EQ snapshot only; no point-in-time membership and no adjusted OHLC. The initial history backfill starts in 2021 and can take several minutes. |
+| US | Nasdaq Trader symbol directories; Yahoo Finance monthly OHLCV, including adjusted close | Current active symbols only; delisted securities and historical universe membership are not reconstructed. Split/action events are not stored separately; inspect large price discontinuities before backtesting. |
+| NSE | NSE EQ-series bhavcopies aggregated into monthly OHLCV | Current EQ snapshot only; no point-in-time membership and no adjusted OHLC. |
 | Crypto | Current CoinGecko top 100 by market cap; Yahoo Finance monthly USD pairs | Current membership only; historical top-100 constituents and complete Yahoo coverage are not guaranteed. |
 
-Only completed calendar months are retained. Data is research-grade, not survivorship-bias-free; review download and quality logs before relying on backtest results. NSE prices are not corporate-action adjusted. Do not mix adjusted and unadjusted OHLC in return calculations. GitHub rejects individual files above 100 MB; check dataset sizes before committing unusually large histories.
+The configured historical start is **2020-01-01** for all markets. A refresh backfills US and NSE data when the saved dataset starts later; the crypto downloader refreshes its current universe from the configured start. Coverage before a symbol's listing date is naturally unavailable. Only completed calendar months are retained. Data is research-grade, not survivorship-bias-free; review download and quality logs before relying on backtest results. NSE prices are not corporate-action adjusted. Do not mix adjusted and unadjusted OHLC in return calculations. GitHub rejects individual files above 100 MB; check dataset sizes before committing unusually large histories.
 
 ## Repository layout
 
@@ -57,7 +57,7 @@ python -m unittest discover -s tests -v
 python -m data.scripts.update_all
 ```
 
-On the initial run, the current universes and monthly histories are fetched from the providers. The pipeline requires network access to Nasdaq Trader, NSE archives, CoinGecko, and Yahoo Finance. To regenerate only the dashboard from already validated outputs, run `python -m dashboard.generate`.
+On the initial run, the current universes and monthly histories from 2020 onward are fetched from the providers. If an existing dataset begins after 2020, the next pipeline run backfills the missing earlier months and preserves its later rows. The pipeline requires network access to Nasdaq Trader, NSE archives, CoinGecko, and Yahoo Finance. To regenerate only the dashboard from already validated outputs, run `python -m dashboard.generate`.
 
 ## Outputs
 
