@@ -10,6 +10,10 @@ import pandas as pd
 import requests
 
 from data.scripts.paths import DATASETS, LOGS, OUTPUT_COLUMNS, UNIVERSES
+from data.scripts.nse_data_quality import (
+    NSE_SOURCE,
+    audit_nse_prices,
+)
 
 START = date(2020, 1, 1)
 LEGACY_CUTOVER = date(2024, 7, 8)
@@ -17,6 +21,7 @@ HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36",
     "Referer": "https://www.nseindia.com/",
 }
+NSE_OUTPUT_COLUMNS = [*OUTPUT_COLUMNS, "Price_Source", "Price_Quality_Status"]
 
 
 def archive_url(day: date) -> str:
@@ -33,6 +38,12 @@ def read_archive(content: bytes) -> pd.DataFrame:
             raise ValueError("NSE archive contains no CSV")
         frame = pd.read_csv(archive.open(csv_names[0]), low_memory=False)
     frame.columns = [str(column).strip() for column in frame.columns]
+    if "TradDt" in frame.columns:
+        date_format = "%Y-%m-%d"
+    elif "TIMESTAMP" in frame.columns:
+        date_format = "%d-%b-%Y"
+    else:
+        date_format = None
     frame = frame.rename(
         columns={
             "SYMBOL": "Symbol", "SERIES": "Series", "OPEN": "Open",
@@ -47,7 +58,12 @@ def read_archive(content: bytes) -> pd.DataFrame:
     if not set(required).issubset(frame.columns):
         raise ValueError(f"Unrecognized NSE bhavcopy columns: {list(frame.columns)}")
     frame = frame[frame["Series"].astype(str).str.strip().eq("EQ")].copy()
-    frame["Date"] = pd.to_datetime(frame["Date"], errors="coerce", dayfirst=True)
+    if date_format:
+        frame["Date"] = pd.to_datetime(
+            frame["Date"], errors="coerce", format=date_format
+        )
+    else:
+        frame["Date"] = pd.to_datetime(frame["Date"], errors="coerce")
     for column in ["Open", "High", "Low", "Close", "Volume"]:
         frame[column] = pd.to_numeric(frame[column], errors="coerce")
     return frame.dropna(subset=["Date", "Symbol", "Open", "High", "Low", "Close"])[
@@ -57,7 +73,7 @@ def read_archive(content: bytes) -> pd.DataFrame:
 
 def normalize_monthly(frame: pd.DataFrame) -> pd.DataFrame:
     if frame.empty:
-        return frame.reindex(columns=OUTPUT_COLUMNS)
+        return frame.reindex(columns=NSE_OUTPUT_COLUMNS)
     data = frame.copy()
     data["Date"] = pd.to_datetime(data["Date"], errors="coerce")
     data = data.dropna(subset=["Date", "Symbol"])
@@ -67,7 +83,11 @@ def normalize_monthly(frame: pd.DataFrame) -> pd.DataFrame:
     data = data.drop(columns="Month")
     if "Adj Close" not in data:
         data["Adj Close"] = pd.NA
-    return data[OUTPUT_COLUMNS]
+    if "Price_Source" not in data:
+        data["Price_Source"] = NSE_SOURCE
+    if "Price_Quality_Status" not in data:
+        data["Price_Quality_Status"] = ""
+    return data[NSE_OUTPUT_COLUMNS]
 
 
 def _download_window(
@@ -113,7 +133,12 @@ def update_universe(session: requests.Session) -> None:
     raise RuntimeError("No official NSE EQ bhavcopy found in the last 45 days.")
 
 
-def download(full_backfill: bool = False) -> pd.DataFrame:
+def download(
+    full_backfill: bool = False,
+    repair_new_format: bool = False,
+) -> pd.DataFrame:
+    if full_backfill and repair_new_format:
+        raise ValueError("Choose either a full backfill or a new-format repair.")
     session = requests.Session()
     session.headers.update(HEADERS)
     output = DATASETS / "nse_monthly.csv"
@@ -122,9 +147,11 @@ def download(full_backfill: bool = False) -> pd.DataFrame:
         previous = pd.read_csv(output, parse_dates=["Date"])
     else:
         previous = pd.DataFrame(columns=OUTPUT_COLUMNS)
-    start, end = _download_window(
-        previous, START, date.today() - timedelta(days=1), full_backfill
-    )
+    end = date.today() - timedelta(days=1)
+    if repair_new_format:
+        start = LEGACY_CUTOVER.replace(day=1)
+    else:
+        start, end = _download_window(previous, START, end, full_backfill)
     rows, failures = [], []
     current_month = pd.Timestamp(date.today()).to_period("M")
     for day in pd.date_range(start, end, freq="B"):
@@ -159,11 +186,37 @@ def download(full_backfill: bool = False) -> pd.DataFrame:
             .drop(columns="Month")
         )
         monthly["Adj Close"] = pd.NA
-        fresh = monthly[OUTPUT_COLUMNS]
+        monthly["Price_Source"] = NSE_SOURCE
+        monthly["Price_Quality_Status"] = ""
+        fresh = monthly[NSE_OUTPUT_COLUMNS]
+    if repair_new_format:
+        first_month = pd.Timestamp(LEGACY_CUTOVER.replace(day=1)).to_period("M")
+        last_month = pd.Timestamp(date.today()).to_period("M") - 1
+        expected_months = set(pd.period_range(first_month, last_month, freq="M"))
+        actual_months = (
+            set(fresh["Date"].dt.to_period("M")) if not fresh.empty else set()
+        )
+        missing_months = sorted(expected_months - actual_months)
+        if failures or missing_months:
+            LOGS.mkdir(parents=True, exist_ok=True)
+            pd.DataFrame(failures, columns=["Date", "Reason"]).to_csv(
+                LOGS / "nse_failed_dates.csv", index=False
+            )
+            raise RuntimeError(
+                "Refusing partial NSE archive repair; "
+                f"failed dates={len(failures)}, missing months={missing_months}"
+            )
+        previous = previous.loc[
+            pd.to_datetime(previous["Date"], errors="coerce").dt.to_period("M")
+            < first_month
+        ]
     combined = normalize_monthly(pd.concat([previous, fresh], ignore_index=True))
+    combined, coverage, anomalies = audit_nse_prices(combined)
     DATASETS.mkdir(parents=True, exist_ok=True)
     combined.to_csv(output, index=False)
     LOGS.mkdir(parents=True, exist_ok=True)
+    coverage.to_csv(LOGS / "nse_price_coverage.csv", index=False)
+    anomalies.to_csv(LOGS / "nse_price_review.csv", index=False)
     pd.DataFrame(failures, columns=["Date", "Reason"]).to_csv(LOGS / "nse_failed_dates.csv", index=False)
     return combined
 
@@ -171,6 +224,11 @@ def download(full_backfill: bool = False) -> pd.DataFrame:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--full-backfill", action="store_true")
+    parser.add_argument(
+        "--repair-new-format",
+        action="store_true",
+        help="Rebuild NSE monthly data from July 2024 using strict ISO date parsing.",
+    )
     args = parser.parse_args()
-    result = download(args.full_backfill)
+    result = download(args.full_backfill, args.repair_new_format)
     print(f"Saved {len(result):,} NSE monthly rows.")

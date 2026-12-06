@@ -20,12 +20,14 @@ Signal history and Strategy B entry/exit events are keyed by market, strategy, s
 | Market | Universe and monthly prices | Limitations |
 |---|---|---|
 | US | Nasdaq Trader symbol directories; Yahoo Finance monthly OHLCV, including adjusted close | Current active symbols only; delisted securities and historical universe membership are not reconstructed. Price rows retain source provenance and are screened for large monthly jumps and missing months. |
-| NSE | NSE EQ-series bhavcopies aggregated into monthly OHLCV | Current EQ snapshot only; no point-in-time membership and no adjusted OHLC. |
+| NSE | NSE EQ-series bhavcopies aggregated into monthly OHLCV | Current EQ snapshot only; no point-in-time membership and no corporate-action-adjusted OHLC. A structural quality audit flags suspicious jumps, wide monthly ranges, gaps, and invalid rows. |
 | Crypto | Current CoinGecko top 100 by market cap; Yahoo Finance monthly USD pairs | Current membership only; historical top-100 constituents and complete Yahoo coverage are not guaranteed. |
 
 The configured historical start is **2020-01-01** for all markets. A refresh backfills US and NSE data when the saved dataset starts later; the crypto downloader refreshes its current universe from the configured start. Coverage before a symbol's listing date is naturally unavailable. Only completed calendar months are retained. Data is research-grade, not survivorship-bias-free.
 
 The US history is seeded with the split-aware monthly snapshot from `rnuts9/stock-screeners` at commit `c3dd2f28daac94c646f2d40a7849e2e970d41e5f` (Git blob `e17a28769a708a6724c2c0e1b69a28f1627a39c1`). For matching symbol-months, that snapshot takes precedence; provider-only symbols and months remain in the dataset with explicit provenance. Run `python -m data.scripts.seed_us_split_adjusted_history --legacy-csv <path-to-pinned-us_monthly.csv>` to repeat the merge. It writes `us_price_source.json`, a per-symbol `us_price_coverage.csv`, and `us_price_review.csv` under `data/logs/`. The audit quarantines invalid OHLC rows and flags monthly close ratios above 5x or below 0.2x and internal missing-month gaps. A symbol is screener-eligible only when it has legacy-snapshot history and no detected jump, gap, or invalid row. This is a conservative quality screen, not proof of corporate-action correctness; flagged and provider-only symbols remain in the dataset for review but do not produce US Coppock signals. The recurring downloader preserves legacy rows on overlap, refreshes provider-only rows, and recomputes the audit. Review these logs before relying on backtest results.
+
+NSE's official archive changed from `TIMESTAMP` (`DD-MMM-YYYY`) to `TradDt` (ISO `YYYY-MM-DD`) in July 2024. The downloader now parses each format explicitly. The saved NSE history was rebuilt from July 2024 onward to correct month/day inversions in the ISO-format period. To repeat that repair from official daily archives, run `python -m data.scripts.download_nse_monthly --repair-new-format`; it refuses to replace the dataset if archive requests fail or a completed month is missing. The downloader writes `nse_price_coverage.csv` and `nse_price_review.csv`; symbols with structural flags are excluded from NSE Coppock signals and backtests. This does not adjust for splits, bonuses, or dividends: `PASS_STRUCTURAL_UNADJUSTED` means only that no configured structural anomaly was found, not that returns are corporate-action adjusted.
 
 NSE prices are not corporate-action adjusted. Do not mix adjusted and unadjusted OHLC in return calculations. GitHub rejects individual files above 100 MB; check dataset sizes before committing unusually large histories.
 
@@ -35,7 +37,7 @@ NSE prices are not corporate-action adjusted. Do not mix adjusted and unadjusted
 data/
   datasets/       Monthly OHLCV CSVs
   universes/      Current symbol snapshots
-  logs/           Download, validation, and US price-provenance reports
+  logs/           Download, validation, and US/NSE price-quality reports
   scripts/        Universe builders, downloaders, quality audit, validation, pipeline runner
 screener/
   strategies/     Coppock and Strategy B signal definitions
@@ -67,7 +69,7 @@ On the initial run, the current universes and monthly histories from 2020 onward
 
 * `data/datasets/{us,nse,crypto}_monthly.csv`
 * `data/universes/{us,nse,crypto}_universe.csv`
-* `data/logs/quality_report.csv` and provider failure/download summaries
+* `data/logs/quality_report.csv`, provider failure/download summaries, and US/NSE price-quality coverage/review reports
 * `screener/tracker/event_history.csv`, `current_positions.csv`, and `signals.csv`
 * `backtests/results/{trades,monthly_returns,summary}.csv`
 * `dashboard/monthly_dashboard.html` (workflow artifact; intentionally ignored by Git)

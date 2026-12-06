@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from data.scripts.paths import DATASETS, ROOT, SETTINGS
+from data.scripts.nse_data_quality import NSE_STRUCTURAL_PASS
 from data.scripts.us_data_quality import BASELINE_PASS
 
 MARKET_FILES = {
@@ -66,9 +67,13 @@ def calculate_indicators(frame: pd.DataFrame, market: str) -> pd.DataFrame:
             (stock["Coppock_Prev"] <= 0) & (stock["Coppock"] > 0)
         )
         stock["Close_Above_EMA21"] = stock["Close"] > stock["EMA21"]
-        if market == "US" and "Price_Quality_Status" in stock:
+        quality_pass = {
+            "US": BASELINE_PASS,
+            "NSE": NSE_STRUCTURAL_PASS,
+        }.get(market)
+        if quality_pass and "Price_Quality_Status" in stock:
             stock["Data_Quality_Eligible"] = (
-                stock["Price_Quality_Status"] == BASELINE_PASS
+                stock["Price_Quality_Status"] == quality_pass
             )
         else:
             stock["Data_Quality_Eligible"] = True
