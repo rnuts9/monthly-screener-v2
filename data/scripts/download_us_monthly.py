@@ -9,8 +9,14 @@ import pandas as pd
 import yfinance as yf
 
 from data.scripts.paths import DATASETS, LOGS, OUTPUT_COLUMNS, SETTINGS, UNIVERSES
+from data.scripts.us_data_quality import (
+    PROVIDER_SOURCE,
+    audit_us_prices,
+    merge_us_monthly_history,
+)
 
 TIMEZONE = ZoneInfo("Asia/Kolkata")
+US_OUTPUT_COLUMNS = [*OUTPUT_COLUMNS, "Price_Source", "Price_Quality_Status"]
 
 
 def _history_request_start(previous: pd.DataFrame, history_start: str) -> str:
@@ -60,20 +66,22 @@ def _extract_ticker(downloaded: pd.DataFrame, ticker: str) -> pd.DataFrame:
 
 def _normalize(frame: pd.DataFrame, symbol: str, current_month: pd.Timestamp) -> pd.DataFrame:
     if frame.empty:
-        return pd.DataFrame(columns=OUTPUT_COLUMNS)
+        return pd.DataFrame(columns=US_OUTPUT_COLUMNS)
     frame = frame.copy()
     if "Adj Close" not in frame.columns:
         frame["Adj Close"] = pd.NA
     if not {"Open", "High", "Low", "Close", "Volume"}.issubset(frame.columns):
-        return pd.DataFrame(columns=OUTPUT_COLUMNS)
+        return pd.DataFrame(columns=US_OUTPUT_COLUMNS)
     dates = pd.to_datetime(frame.index, errors="coerce")
     frame["Date"] = dates.to_period("M").to_timestamp("M")
     frame["Symbol"] = symbol
+    frame["Price_Source"] = PROVIDER_SOURCE
+    frame["Price_Quality_Status"] = ""
     frame = frame[frame["Date"].notna() & (frame["Date"] < current_month)]
     for column in ["Open", "High", "Low", "Close", "Adj Close", "Volume"]:
         frame[column] = pd.to_numeric(frame[column], errors="coerce")
     frame = frame.dropna(subset=["Open", "High", "Low", "Close"])
-    return _filter_valid_ohlc(frame[OUTPUT_COLUMNS])
+    return frame[US_OUTPUT_COLUMNS]
 
 
 def download() -> pd.DataFrame:
@@ -86,7 +94,17 @@ def download() -> pd.DataFrame:
     if not {"Symbol", "Yahoo_Symbol"}.issubset(universe.columns):
         raise ValueError("US universe must contain Symbol and Yahoo_Symbol.")
     output = DATASETS / "us_monthly.csv"
-    previous = pd.read_csv(output, parse_dates=["Date"]) if output.exists() else pd.DataFrame(columns=OUTPUT_COLUMNS)
+    previous = (
+        pd.read_csv(output, parse_dates=["Date"])
+        if output.exists()
+        else pd.DataFrame(columns=US_OUTPUT_COLUMNS)
+    )
+    for column, default in (
+        ("Price_Source", PROVIDER_SOURCE),
+        ("Price_Quality_Status", ""),
+    ):
+        if column not in previous:
+            previous[column] = default
     start = _history_request_start(previous, settings["history_start_date"])
     current_month = pd.Timestamp(datetime.now(TIMEZONE).date()).to_period("M").to_timestamp()
     end = current_month.strftime("%Y-%m-%d")
@@ -121,16 +139,24 @@ def download() -> pd.DataFrame:
                 fresh.append(normalized)
             elif not any(item["Symbol"] == row["Symbol"] for item in failures):
                 failures.append({"Symbol": row["Symbol"], "Reason": "Yahoo returned no usable monthly bars"})
-    additions = pd.concat(fresh, ignore_index=True) if fresh else pd.DataFrame(columns=OUTPUT_COLUMNS)
-    combined = pd.concat([previous.reindex(columns=OUTPUT_COLUMNS), additions], ignore_index=True)
+    additions = (
+        pd.concat(fresh, ignore_index=True)
+        if fresh
+        else pd.DataFrame(columns=US_OUTPUT_COLUMNS)
+    )
+    combined = merge_us_monthly_history(
+        previous.reindex(columns=US_OUTPUT_COLUMNS), additions
+    )
     if not combined.empty:
-        combined["Date"] = pd.to_datetime(combined["Date"], errors="coerce")
-        combined = combined.dropna(subset=["Date", "Symbol"])
-        combined = combined.drop_duplicates(["Date", "Symbol"], keep="last").sort_values(["Symbol", "Date"])
-        combined = _filter_valid_ohlc(combined)
+        combined, coverage, anomalies = audit_us_prices(combined)
+    else:
+        coverage = pd.DataFrame()
+        anomalies = pd.DataFrame()
     DATASETS.mkdir(parents=True, exist_ok=True)
     combined.to_csv(output, index=False)
     LOGS.mkdir(parents=True, exist_ok=True)
+    coverage.to_csv(LOGS / "us_price_coverage.csv", index=False)
+    anomalies.to_csv(LOGS / "us_price_review.csv", index=False)
     pd.DataFrame(failures, columns=["Symbol", "Reason"]).to_csv(LOGS / "us_failed_symbols.csv", index=False)
     summary = pd.DataFrame([{
         "Run_Date": datetime.now(TIMEZONE).isoformat(),

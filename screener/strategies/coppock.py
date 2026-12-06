@@ -7,6 +7,7 @@ import numpy as np
 import pandas as pd
 
 from data.scripts.paths import DATASETS, ROOT, SETTINGS
+from data.scripts.us_data_quality import BASELINE_PASS
 
 MARKET_FILES = {
     "US": "us_monthly.csv",
@@ -65,6 +66,12 @@ def calculate_indicators(frame: pd.DataFrame, market: str) -> pd.DataFrame:
             (stock["Coppock_Prev"] <= 0) & (stock["Coppock"] > 0)
         )
         stock["Close_Above_EMA21"] = stock["Close"] > stock["EMA21"]
+        if market == "US" and "Price_Quality_Status" in stock:
+            stock["Data_Quality_Eligible"] = (
+                stock["Price_Quality_Status"] == BASELINE_PASS
+            )
+        else:
+            stock["Data_Quality_Eligible"] = True
         min_months = (
             int(settings["minimum_history_crypto"])
             if market == "CRYPTO"
@@ -72,7 +79,10 @@ def calculate_indicators(frame: pd.DataFrame, market: str) -> pd.DataFrame:
         )
         enough_history = len(stock) >= min_months
         stock["Monthly_Coppock_Signal"] = (
-            stock["Coppock_Cross"] & stock["Close_Above_EMA21"] & enough_history
+            stock["Coppock_Cross"]
+            & stock["Close_Above_EMA21"]
+            & enough_history
+            & stock["Data_Quality_Eligible"]
         )
         stock["Coppock_Challenger_Signal"] = (
             stock["Monthly_Coppock_Signal"]
