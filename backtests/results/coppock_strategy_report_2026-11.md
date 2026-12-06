@@ -35,6 +35,24 @@ The detailed [November signal list](coppock_signals_2026-11.csv) and [12-month S
 
 The full available-history backtest through November 2026 has 1,113 closed US trades (241 positive; 21.7% winners; mean -2.90%) and 329 closed NSE trades (199 positive; 60.5% winners; mean 25.63%). This is a simple per-trade price-return summary, not a portfolio-level or risk-adjusted result.
 
+## Reconciliation with the previously better US result
+
+The US **-2.90%** above is not comparable to the prior **+14.78%** result: it covers all closed Strategy B trades from the available history, while the older saved result used a fixed April 2025–March 2026 signal window and forced open positions out at the October 2026 close. The November report's last-12-month figures are another, shorter cohort and include only exits completed by November.
+
+The older result also does not appear to use the current strict Challenger entry filters. Its saved ledger's 531 actual entries match the base Coppock cross-plus-EMA21 condition, while only 144 of its 529 priced rows match the strict Challenger filters when checked against the source repository's current US data. The current source backtest script sets a January–December 2025 signal window, but its saved summary says April 2025–March 2026; those saved results are therefore not reproducible from that script revision as-is.
+
+To compare rules on the same April 2025–March 2026 signal window and October 2026 close liquidation, both were rerun below. The base rule is the Coppock zero-cross with close above EMA21; the Challenger adds Coppock > 5 and close no more than 30% above EMA21. The source and new-repository snapshots differ substantially in symbol coverage, so their results should not be mixed.
+
+| US dataset snapshot | Entry rule | Priced trades | Winners | Win rate | Mean return | Median return |
+|---|---|---:|---:|---:|---:|---:|
+| Earlier saved source result | Base Coppock | 529 | 240 | 45.4% | 14.78% | -2.94% |
+| Source repository snapshot | Base Coppock | 573 | 265 | 46.3% | 13.96% | -2.65% |
+| Source repository snapshot | Strict Challenger | 160 | 89 | 55.6% | 18.77% | 5.58% |
+| New repository snapshot | Base Coppock | 891 | 355 | 39.8% | 8.27% | -6.60% |
+| New repository snapshot | Strict Challenger | 299 | 130 | 43.5% | 8.84% | -5.44% |
+
+These are unweighted per-trade returns, not compounded portfolio returns. The new repository includes 5,448 US symbols through October in this comparison, versus 3,107 in the source snapshot. Entry-rule and universe differences explain why the headline numbers disagree; the original higher result is a reasonable historical reference for the broader base rule, but not a same-data, same-rule result for the strict Challenger.
+
 ## Rules and limitations
 
 * **Monthly Coppock:** minimum 25 monthly observations for US/NSE and 36 for crypto; cross above zero and close above EMA21. The source strategy has **no exit rule**, so it produces signals only; it is not assigned invented exits.
