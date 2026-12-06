@@ -1,4 +1,4 @@
 Market,Rows,Symbols,First_Date,Last_Date,Expected_Last_Completed_Month,Duplicate_Keys,Duplicate_Months,Invalid_OHLC,Negative_Volume,Missing_Month_Gaps,Status
 US,387710,5836,2020-01-31,2026-11-30,2026-11,0,0,0,0,7,PASS
-NSE,163047,3486,2020-01-01,2026-11-30,2026-11,0,0,0,0,10155,PASS
+NSE,161325,3486,2020-01-01,2026-11-30,2026-11,0,0,0,0,10830,PASS
 CRYPTO,7200,130,2020-01-31,2026-11-30,2026-11,0,0,0,0,14,PASS

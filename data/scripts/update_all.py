@@ -44,6 +44,12 @@ def run(full_backfill: bool = False) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Update all markets and generate monthly research outputs.")
-    parser.add_argument("--full-backfill", action="store_true", help="Re-fetch the full NSE history from 2021.")
+    parser.add_argument(
+        "--full-backfill",
+        "--nse-corporate-action-rebuild",
+        dest="full_backfill",
+        action="store_true",
+        help="Re-fetch all NSE daily history and rebuild corporate-action-adjusted data.",
+    )
     arguments = parser.parse_args()
     run(full_backfill=arguments.full_backfill)

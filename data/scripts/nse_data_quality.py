@@ -3,8 +3,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-NSE_SOURCE = "NSE_OFFICIAL_EQ_BHAVCOPY_UNADJUSTED"
-NSE_STRUCTURAL_PASS = "PASS_STRUCTURAL_UNADJUSTED"
+NSE_SOURCE = "NSE_OFFICIAL_EQ_BHAVCOPY"
+NSE_STRUCTURAL_PASS = "PASS_STRUCTURAL_SPLIT_ADJUSTED"
 REVIEW_REQUIRED = "REVIEW_REQUIRED"
 EXTREME_RATIO_MIN = 0.2
 EXTREME_RATIO_MAX = 5.0
@@ -13,6 +13,7 @@ EXTREME_HIGH_LOW_RATIO = 5.0
 
 def audit_nse_prices(
     frame: pd.DataFrame,
+    unresolved_actions: set[str] | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Quarantine malformed bars and annotate symbols with structural review flags."""
     required = {"Date", "Symbol", "Open", "High", "Low", "Close", "Volume"}
@@ -51,6 +52,7 @@ def audit_nse_prices(
         invalid_rows.groupby("Symbol")["_Invalid_Volume"].sum().astype(int).to_dict()
     )
     data = data.loc[~(invalid_ohlc | invalid_volume)].copy()
+    unresolved_actions = unresolved_actions or set()
 
     anomalies: list[dict] = []
     for _, row in invalid_rows.loc[invalid_rows["_Invalid_OHLC"]].iterrows():
@@ -118,13 +120,14 @@ def audit_nse_prices(
 
         invalid_ohlc_count = invalid_ohlc_counts.get(symbol, 0)
         invalid_volume_count = invalid_volume_counts.get(symbol, 0)
+        unresolved_action_count = int(symbol in unresolved_actions)
         extreme_count = int(extreme.sum())
         wide_count = int(wide_range.sum())
         missing_months = int(gaps.sum())
         status = (
             REVIEW_REQUIRED
             if extreme_count or wide_count or missing_months
-            or invalid_ohlc_count or invalid_volume_count
+            or invalid_ohlc_count or invalid_volume_count or unresolved_action_count
             else NSE_STRUCTURAL_PASS
         )
         coverage.append(
@@ -138,6 +141,7 @@ def audit_nse_prices(
                 "Missing_Months": missing_months,
                 "Invalid_OHLC_Rows": invalid_ohlc_count,
                 "Invalid_Volume_Rows": invalid_volume_count,
+                "Unresolved_Corporate_Actions": unresolved_action_count,
                 "Quality_Status": status,
                 "Eligible_For_Screener": status == NSE_STRUCTURAL_PASS,
             }
@@ -148,7 +152,8 @@ def audit_nse_prices(
         columns=[
             "Symbol", "First_Date", "Last_Date", "Monthly_Rows",
             "Extreme_Monthly_Jumps", "Extreme_Monthly_Ranges", "Missing_Months",
-            "Invalid_OHLC_Rows", "Invalid_Volume_Rows", "Quality_Status",
+            "Invalid_OHLC_Rows", "Invalid_Volume_Rows",
+            "Unresolved_Corporate_Actions", "Quality_Status",
             "Eligible_For_Screener",
         ],
     )

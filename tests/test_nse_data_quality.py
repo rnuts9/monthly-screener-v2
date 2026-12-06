@@ -71,6 +71,17 @@ class NSEDataQualityTests(unittest.TestCase):
             REVIEW_REQUIRED,
         )
 
+    def test_unresolved_corporate_action_quarantines_symbol(self):
+        frame = pd.DataFrame(
+            [row("2020-01-31", "ACTION", 10), row("2020-02-28", "ACTION", 11)]
+        )
+
+        _, coverage, _ = audit_nse_prices(frame, {"ACTION"})
+
+        status = coverage.set_index("Symbol").loc["ACTION"]
+        self.assertEqual(status["Quality_Status"], REVIEW_REQUIRED)
+        self.assertEqual(status["Unresolved_Corporate_Actions"], 1)
+
     def test_nse_coppock_signals_exclude_review_required_symbols(self):
         closes = [100 * (0.97**index) for index in range(30)]
         closes.extend(closes[-1] * (1.12 ** (index + 1)) for index in range(40))
