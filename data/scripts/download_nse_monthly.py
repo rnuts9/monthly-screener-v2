@@ -266,6 +266,7 @@ def _incorporate_new_actions(
     actions: pd.DataFrame,
 ) -> pd.DataFrame:
     data = previous.copy()
+    processed_dividend_dates: set[tuple[str, pd.Timestamp]] = set()
     for _, action in actions.iterrows():
         event_date = action["exDate"]
         matched_isin = action.get("Matched_ISIN")
@@ -274,9 +275,11 @@ def _incorporate_new_actions(
             if pd.notna(matched_isin) and str(matched_isin).strip()
             else action["isin"]
         )
-        before_event = data["ISIN"].astype(str).eq(isin) & (
-            pd.to_datetime(data["Date"], errors="coerce") < event_date
-        )
+        before_event = pd.to_datetime(data["Date"], errors="coerce") < event_date
+        if action.get("Match_Method") in {"SYMBOL_FALLBACK", "SYMBOL_LINEAGE"}:
+            before_event &= data["Symbol"].astype(str).eq(str(action["symbol"]))
+        else:
+            before_event &= data["ISIN"].astype(str).eq(isin)
         status = action["Action_Status"]
         if status in {"APPLIED_SPLIT", "APPLIED_BONUS", "APPLIED_RIGHTS_TERP"}:
             factor = float(action["Price_Adjustment_Factor"])
@@ -288,7 +291,16 @@ def _incorporate_new_actions(
             data.loc[before_event, "Volume"] *= multiplier
             data.loc[before_event, "Volume_Adjustment_Factor"] *= multiplier
         if status == "RECORDED_DIVIDEND":
-            factor = float(action["Dividend_Adjustment_Factor"])
+            dividend_key = (str(action["symbol"]), pd.Timestamp(event_date))
+            if dividend_key in processed_dividend_dates:
+                continue
+            processed_dividend_dates.add(dividend_key)
+            combined_factor = action.get("Combined_Dividend_Adjustment_Factor")
+            factor = float(
+                combined_factor
+                if pd.notna(combined_factor)
+                else action["Dividend_Adjustment_Factor"]
+            )
             data.loc[before_event, "Adj Close"] *= factor
             data.loc[before_event, "Dividend_Adjustment_Factor"] *= factor
     return data

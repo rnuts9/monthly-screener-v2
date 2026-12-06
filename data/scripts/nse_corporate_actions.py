@@ -25,7 +25,8 @@ ACTION_COLUMNS = [
     "Action_Id", "Action_Type", "Action_Status", "Previous_Close",
     "Share_Multiplier", "Rights_Share_Ratio", "Rights_Issue_Price",
     "Dividend_Amount", "Price_Adjustment_Factor",
-    "Dividend_Adjustment_Factor", "Matched_ISIN", "Match_Method",
+    "Dividend_Adjustment_Factor", "Combined_Dividend_Adjustment_Factor",
+    "Matched_ISIN", "Match_Method", "Review_Reason",
 ]
 
 
@@ -59,6 +60,27 @@ def _number(value: Any) -> float | None:
         return None
 
 
+def _extract_dividend_amount(text: str) -> float | None:
+    currency_amounts = re.findall(
+        r"(?:rs|re|r\s+e)\.?\s*[-–—]?\s*([\d,]+(?:\.\d+)?)",
+        text,
+        flags=re.IGNORECASE,
+    )
+    if currency_amounts:
+        return sum(float(value.replace(",", "")) for value in currency_amounts)
+
+    patterns = (
+        r"dividend.*?[-–—]\s*([\d,]+(?:\.\d+)?)\s*per\s+share",
+        r"([\d,]+(?:\.\d+)?)\s*(?:rs|re)\.?\s*per\s+share",
+        r"(?:rs|re)\.?\s*per\s+([\d,]+(?:\.\d+)?)\s*share",
+    )
+    for pattern in patterns:
+        match = re.search(pattern, text, re.IGNORECASE)
+        if match:
+            return float(match.group(1).replace(",", ""))
+    return None
+
+
 def _classify_subject(subject: str, face_value: Any) -> dict[str, Any]:
     text = str(subject or "").strip()
     lower = text.lower()
@@ -80,11 +102,19 @@ def _classify_subject(subject: str, face_value: Any) -> dict[str, Any]:
                     "Price_Adjustment_Factor": 1 / multiplier,
                     "Action_Status": "READY",
                 }
-        return {"Action_Type": SPLIT, "Action_Status": REVIEW_REQUIRED}
+        return {
+            "Action_Type": SPLIT,
+            "Action_Status": REVIEW_REQUIRED,
+            "Review_Reason": "SPLIT_FACE_VALUE_TERMS_UNPARSEABLE",
+        }
 
     if "bonus" in lower:
-        ratio = re.search(r"\bbonus\s+(\d+)\s*:\s*(\d+)", text, re.IGNORECASE)
-        if ratio and not any(word in lower for word in ("debenture", "warrant")):
+        ratio = re.search(
+            r"\bbonus\s*[-:]?\s*(\d+)\s*:\s*(\d+)", text, re.IGNORECASE
+        )
+        if ratio and not any(
+            word in lower for word in ("debenture", "warrant", "ncrps", "preference")
+        ):
             bonus_shares, existing_shares = map(float, ratio.groups())
             multiplier = 1 + bonus_shares / existing_shares
             return {
@@ -93,12 +123,20 @@ def _classify_subject(subject: str, face_value: Any) -> dict[str, Any]:
                 "Price_Adjustment_Factor": 1 / multiplier,
                 "Action_Status": "READY",
             }
-        return {"Action_Type": BONUS, "Action_Status": REVIEW_REQUIRED}
+        return {
+            "Action_Type": BONUS,
+            "Action_Status": REVIEW_REQUIRED,
+            "Review_Reason": "NON_EQUITY_BONUS_OR_TERMS_UNSUPPORTED",
+        }
 
     if "right" in lower:
-        ratio = re.search(r"\brights?\s+(\d+)\s*:\s*(\d+)", text, re.IGNORECASE)
+        ratio = re.search(
+            r"\brights?(?:\s+issue)?\s*[-:]?\s*(\d+)\s*:\s*(\d+)",
+            text,
+            re.IGNORECASE,
+        )
         premium = re.search(
-            r"premium\s+(?:rs\.?|re\.?)\s*([\d,.]+)",
+            r"premium\s+(?:(?:rs|re)\.?\s*)?([\d,.]+)",
             text,
             re.IGNORECASE,
         )
@@ -106,7 +144,11 @@ def _classify_subject(subject: str, face_value: Any) -> dict[str, Any]:
         premium_amount = _number(premium.group(1)) if premium else None
         if ratio and premium_amount is not None and face is not None and face >= 0:
             if any(word in lower for word in ("partly paid", "warrant")):
-                return {"Action_Type": RIGHTS, "Action_Status": REVIEW_REQUIRED}
+                return {
+                    "Action_Type": RIGHTS,
+                    "Action_Status": REVIEW_REQUIRED,
+                    "Review_Reason": "RIGHTS_INCLUDE_PARTLY_PAID_OR_WARRANT_TERMS",
+                }
             new_shares, existing_shares = map(float, ratio.groups())
             if existing_shares > 0:
                 return {
@@ -115,22 +157,31 @@ def _classify_subject(subject: str, face_value: Any) -> dict[str, Any]:
                     "Rights_Issue_Price": face + premium_amount,
                     "Action_Status": "READY",
                 }
-        return {"Action_Type": RIGHTS, "Action_Status": REVIEW_REQUIRED}
+        return {
+            "Action_Type": RIGHTS,
+            "Action_Status": REVIEW_REQUIRED,
+            "Review_Reason": "RIGHTS_RATIO_OR_ISSUE_PRICE_INCOMPLETE",
+        }
 
     if "dividend" in lower:
-        amount = re.search(
-            r"(?:rs\.?|re\.?)\s*([\d,.]+)\s*(?:per\s+share)?",
-            text,
-            re.IGNORECASE,
-        )
-        dividend = _number(amount.group(1)) if amount else None
+        dividend = _extract_dividend_amount(text)
         if dividend is not None:
             return {
                 "Action_Type": DIVIDEND,
                 "Dividend_Amount": dividend,
                 "Action_Status": "READY",
             }
-        return {"Action_Type": DIVIDEND, "Action_Status": REVIEW_REQUIRED}
+        return {
+            "Action_Type": DIVIDEND,
+            "Action_Status": REVIEW_REQUIRED,
+            "Review_Reason": "DIVIDEND_AMOUNT_MISSING_OR_UNPARSEABLE",
+        }
+
+    if "buy back" in lower or "buyback" in lower:
+        return {
+            "Action_Type": NO_PRICE_ADJUSTMENT,
+            "Action_Status": NO_PRICE_ADJUSTMENT,
+        }
 
     if any(
         term in lower
@@ -140,7 +191,11 @@ def _classify_subject(subject: str, face_value: Any) -> dict[str, Any]:
             "delist", "winding up", "forfeiture", "capital restructuring",
         )
     ):
-        return {"Action_Type": "OTHER_PRICE_ACTION", "Action_Status": REVIEW_REQUIRED}
+        return {
+            "Action_Type": "OTHER_PRICE_ACTION",
+            "Action_Status": REVIEW_REQUIRED,
+            "Review_Reason": "UNSUPPORTED_DEMERGER_OR_CAPITAL_EVENT_TERMS",
+        }
 
     return {
         "Action_Type": NO_PRICE_ADJUSTMENT,
@@ -182,11 +237,21 @@ def prepare_actions(
             data[column] = np.nan
     data["Previous_Close"] = np.nan
     data["Dividend_Adjustment_Factor"] = np.nan
+    data["Combined_Dividend_Adjustment_Factor"] = np.nan
     data["Matched_ISIN"] = ""
     data["Match_Method"] = ""
+    data["Review_Reason"] = (
+        data["Review_Reason"].fillna("")
+        if "Review_Reason" in data
+        else ""
+    )
     missing_date = data["exDate"].isna()
     is_price_action = ~data["Action_Type"].eq(NO_PRICE_ADJUSTMENT)
     data.loc[missing_date & is_price_action, "Action_Status"] = REVIEW_REQUIRED
+    data.loc[
+        missing_date & is_price_action & data["Review_Reason"].eq(""),
+        "Review_Reason",
+    ] = "MISSING_EX_DATE"
     data["Action_Id"] = (
         data["isin"].astype(str)
         + "|"
@@ -217,6 +282,37 @@ def _future_products(
     return result
 
 
+def _verified_symbol_lineages(
+    daily_by_symbol: dict[str, pd.DataFrame],
+    actions: pd.DataFrame,
+) -> set[str]:
+    unit_events = actions.loc[
+        actions["Action_Type"].isin([SPLIT, BONUS])
+        & actions["Action_Status"].eq("READY")
+    ]
+    events_by_symbol = {
+        symbol: group["exDate"].dropna().tolist()
+        for symbol, group in unit_events.groupby("symbol")
+    }
+    verified: set[str] = set()
+    for symbol, history in daily_by_symbol.items():
+        identified = history.loc[history["ISIN"].ne("")].sort_values("Date")
+        if identified["ISIN"].nunique() < 2:
+            continue
+        transitions = identified.loc[
+            identified["ISIN"].ne(identified["ISIN"].shift())
+            & identified["ISIN"].shift().notna(),
+            "Date",
+        ].tolist()
+        split_bonus_dates = events_by_symbol.get(symbol, [])
+        if transitions and all(
+            any(abs((transition - event_date).days) <= 7 for event_date in split_bonus_dates)
+            for transition in transitions
+        ):
+            verified.add(symbol)
+    return verified
+
+
 def apply_corporate_actions(
     daily: pd.DataFrame,
     records: pd.DataFrame,
@@ -244,45 +340,78 @@ def apply_corporate_actions(
         symbol: group.sort_values("Date")
         for symbol, group in data.groupby("Symbol", sort=False)
     }
+    verified_lineages = _verified_symbol_lineages(daily_by_symbol, actions)
     for index, event in actions.iterrows():
         action_type = event["Action_Type"]
         if action_type == NO_PRICE_ADJUSTMENT or event["Action_Status"] == REVIEW_REQUIRED:
             continue
         isin = event["isin"]
-        history = daily_by_isin.get(isin)
-        has_prior_history = (
-            history is not None
-            and history["Date"].lt(event["exDate"]).any()
+        exact_history = daily_by_isin.get(isin)
+        exact_before_event = (
+            exact_history.loc[exact_history["Date"] < event["exDate"]]
+            if exact_history is not None
+            else pd.DataFrame()
         )
-        if has_prior_history:
+        exact_has_prior = not exact_before_event.empty
+        if exact_has_prior:
             matched_isin = isin
-            actions.loc[index, "Match_Method"] = "ISIN"
+            history = exact_history
+            method = "ISIN"
+            before_event = exact_before_event
         else:
-            symbol_history = daily_by_symbol.get(event["symbol"])
-            if symbol_history is None:
+            history = None
+            method = ""
+            matched_isin = ""
+            before_event = pd.DataFrame()
+        symbol_history = daily_by_symbol.get(event["symbol"])
+        if not exact_has_prior and symbol_history is None:
+            actions.loc[index, "Action_Status"] = REVIEW_REQUIRED
+            actions.loc[index, "Review_Reason"] = "NO_DAILY_HISTORY_FOR_SYMBOL"
+            continue
+        if not exact_has_prior:
+            before_event = symbol_history.loc[
+                symbol_history["Date"] < event["exDate"]
+            ]
+            if before_event.empty:
                 actions.loc[index, "Action_Status"] = REVIEW_REQUIRED
+                actions.loc[index, "Review_Reason"] = "NO_PRE_EVENT_BAR"
                 continue
-            before_event = symbol_history.loc[symbol_history["Date"] < event["exDate"]]
             possible_isins = before_event.loc[
                 before_event["ISIN"].ne(""), "ISIN"
             ].drop_duplicates()
-            if before_event.empty or len(possible_isins) != 1:
+            if len(possible_isins) == 1:
+                matched_isin = str(possible_isins.iloc[0])
+                history = daily_by_isin.get(matched_isin)
+                method = "SYMBOL_FALLBACK"
+            elif event["symbol"] in verified_lineages:
+                matched_isin = str(before_event.iloc[-1]["ISIN"])
+                history = symbol_history
+                method = "SYMBOL_LINEAGE"
+            else:
                 actions.loc[index, "Action_Status"] = REVIEW_REQUIRED
+                actions.loc[index, "Review_Reason"] = (
+                    "AMBIGUOUS_HISTORICAL_ISIN_FOR_SYMBOL"
+                )
                 continue
-            matched_isin = str(possible_isins.iloc[0])
-            history = daily_by_isin.get(matched_isin)
-            actions.loc[index, "Match_Method"] = "SYMBOL_FALLBACK"
-        if not isin or history is None:
+        if not matched_isin or history is None:
             actions.loc[index, "Action_Status"] = REVIEW_REQUIRED
+            actions.loc[index, "Review_Reason"] = "NO_MATCHED_HISTORICAL_ISIN"
             continue
+        actions.loc[index, "Match_Method"] = method
         actions.loc[index, "Matched_ISIN"] = matched_isin
         event_date = event["exDate"]
-        dates = history["Date"].to_numpy(dtype="datetime64[ns]")
-        position = int(np.searchsorted(dates, event_date.to_datetime64(), side="left")) - 1
-        if position < 0:
-            actions.loc[index, "Action_Status"] = REVIEW_REQUIRED
-            continue
-        previous_close = float(history.iloc[position]["Close"])
+        if method == "SYMBOL_LINEAGE":
+            previous_close = float(before_event.iloc[-1]["Close"])
+        else:
+            dates = history["Date"].to_numpy(dtype="datetime64[ns]")
+            position = int(
+                np.searchsorted(dates, event_date.to_datetime64(), side="left")
+            ) - 1
+            if position < 0:
+                actions.loc[index, "Action_Status"] = REVIEW_REQUIRED
+                actions.loc[index, "Review_Reason"] = "NO_PREVIOUS_DAILY_CLOSE"
+                continue
+            previous_close = float(history.iloc[position]["Close"])
         actions.loc[index, "Previous_Close"] = previous_close
         if action_type == RIGHTS:
             ratio = float(event["Rights_Share_Ratio"])
@@ -291,6 +420,7 @@ def apply_corporate_actions(
             factor = terp / previous_close
             if not np.isfinite(factor) or factor <= 0:
                 actions.loc[index, "Action_Status"] = REVIEW_REQUIRED
+                actions.loc[index, "Review_Reason"] = "INVALID_RIGHTS_TERP_FACTOR"
                 continue
             actions.loc[index, "Price_Adjustment_Factor"] = factor
             actions.loc[index, "Action_Status"] = "APPLIED_RIGHTS_TERP"
@@ -299,6 +429,9 @@ def apply_corporate_actions(
             factor = (previous_close - amount) / previous_close
             if not np.isfinite(factor) or factor <= 0:
                 actions.loc[index, "Action_Status"] = REVIEW_REQUIRED
+                actions.loc[index, "Review_Reason"] = (
+                    "DIVIDEND_NOT_BELOW_PREVIOUS_CLOSE"
+                )
                 continue
             actions.loc[index, "Dividend_Adjustment_Factor"] = factor
             actions.loc[index, "Action_Status"] = "RECORDED_DIVIDEND"
@@ -315,12 +448,60 @@ def apply_corporate_actions(
     ]
     applied_dividends = actions.loc[
         actions["Action_Status"].eq("RECORDED_DIVIDEND")
+    ].copy()
+    dividend_application_columns = [
+        "symbol", "exDate", "Matched_ISIN", "Match_Method", "Factor",
     ]
+    dividend_application = []
+    for (symbol, event_date), group in applied_dividends.groupby(
+        ["symbol", "exDate"], sort=False
+    ):
+        previous_closes = group["Previous_Close"].dropna().unique()
+        matched_isins = group["Matched_ISIN"].dropna().unique()
+        methods = set(group["Match_Method"].dropna())
+        if (
+            len(previous_closes) != 1
+            or (not methods.intersection({"SYMBOL_FALLBACK", "SYMBOL_LINEAGE"})
+                and len(matched_isins) != 1)
+        ):
+            actions.loc[group.index, "Action_Status"] = REVIEW_REQUIRED
+            actions.loc[group.index, "Review_Reason"] = (
+                "INCONSISTENT_MATCH_FOR_SAME_DATE_DIVIDENDS"
+            )
+            continue
+        previous_close = float(previous_closes[0])
+        total_amount = float(group["Dividend_Amount"].sum())
+        factor = (previous_close - total_amount) / previous_close
+        if not np.isfinite(factor) or factor <= 0:
+            actions.loc[group.index, "Action_Status"] = REVIEW_REQUIRED
+            actions.loc[group.index, "Review_Reason"] = (
+                "COMBINED_DIVIDEND_NOT_BELOW_PREVIOUS_CLOSE"
+            )
+            continue
+        actions.loc[group.index, "Combined_Dividend_Adjustment_Factor"] = factor
+        application_method = (
+            "SYMBOL_LINEAGE"
+            if methods.intersection({"SYMBOL_FALLBACK", "SYMBOL_LINEAGE"})
+            else "ISIN"
+        )
+        dividend_application.append(
+            {
+                "symbol": symbol,
+                "exDate": event_date,
+                "Matched_ISIN": str(matched_isins[0]) if len(matched_isins) else "",
+                "Match_Method": application_method,
+                "Factor": factor,
+            }
+        )
+    dividend_application = pd.DataFrame(
+        dividend_application, columns=dividend_application_columns
+    )
     for isin, indexes in data.loc[data["ISIN"].ne("")].groupby("ISIN").groups.items():
         bars = data.loc[indexes]
         dates = bars["Date"].to_numpy(dtype="datetime64[ns]")
         price_events = applied_price.loc[
-            applied_price["Matched_ISIN"].eq(isin)
+            applied_price["Match_Method"].eq("ISIN")
+            & applied_price["Matched_ISIN"].eq(isin)
         ].sort_values("exDate")
         if not price_events.empty:
             event_dates = price_events["exDate"].to_numpy(dtype="datetime64[ns]")
@@ -329,7 +510,8 @@ def apply_corporate_actions(
                 dates, event_dates, price_factors
             )
         share_events = applied_price.loc[
-            applied_price["Matched_ISIN"].eq(isin)
+            applied_price["Match_Method"].eq("ISIN")
+            & applied_price["Matched_ISIN"].eq(isin)
             & applied_price["Action_Type"].isin([SPLIT, BONUS])
         ].sort_values("exDate")
         if not share_events.empty:
@@ -338,13 +520,51 @@ def apply_corporate_actions(
             data.loc[indexes, "Volume_Adjustment_Factor"] = _future_products(
                 dates, event_dates, share_factors
             )
-        dividends = applied_dividends.loc[
-            applied_dividends["Matched_ISIN"].eq(isin)
+        dividends = dividend_application.loc[
+            dividend_application["Match_Method"].eq("ISIN")
+            & dividend_application["Matched_ISIN"].eq(isin)
         ].sort_values("exDate")
         if not dividends.empty:
             event_dates = dividends["exDate"].to_numpy(dtype="datetime64[ns]")
-            factors = dividends["Dividend_Adjustment_Factor"].to_numpy(dtype=float)
+            factors = dividends["Factor"].to_numpy(dtype=float)
             data.loc[indexes, "Dividend_Adjustment_Factor"] = _future_products(
+                dates, event_dates, factors
+            )
+
+    symbol_price_events = applied_price.loc[
+        applied_price["Match_Method"].isin(["SYMBOL_FALLBACK", "SYMBOL_LINEAGE"])
+    ]
+    symbol_dividend_events = dividend_application.loc[
+        dividend_application["Match_Method"].isin(["SYMBOL_FALLBACK", "SYMBOL_LINEAGE"])
+    ]
+    for symbol, indexes in data.groupby("Symbol", sort=False).groups.items():
+        bars = data.loc[indexes]
+        dates = bars["Date"].to_numpy(dtype="datetime64[ns]")
+        price_events = symbol_price_events.loc[
+            symbol_price_events["symbol"].eq(symbol)
+        ].sort_values("exDate")
+        if not price_events.empty:
+            event_dates = price_events["exDate"].to_numpy(dtype="datetime64[ns]")
+            factors = price_events["Price_Adjustment_Factor"].to_numpy(dtype=float)
+            data.loc[indexes, "Price_Adjustment_Factor"] *= _future_products(
+                dates, event_dates, factors
+            )
+        share_events = price_events.loc[
+            price_events["Action_Type"].isin([SPLIT, BONUS])
+        ]
+        if not share_events.empty:
+            event_dates = share_events["exDate"].to_numpy(dtype="datetime64[ns]")
+            factors = share_events["Share_Multiplier"].to_numpy(dtype=float)
+            data.loc[indexes, "Volume_Adjustment_Factor"] *= _future_products(
+                dates, event_dates, factors
+            )
+        dividends = symbol_dividend_events.loc[
+            symbol_dividend_events["symbol"].eq(symbol)
+        ].sort_values("exDate")
+        if not dividends.empty:
+            event_dates = dividends["exDate"].to_numpy(dtype="datetime64[ns]")
+            factors = dividends["Factor"].to_numpy(dtype=float)
+            data.loc[indexes, "Dividend_Adjustment_Factor"] *= _future_products(
                 dates, event_dates, factors
             )
 
