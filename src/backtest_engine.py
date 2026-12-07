@@ -1,6 +1,6 @@
-"""
+﻿"""
 Consolidated Champion/Challenger backtester and live monthly signal generator.
-Single canonical implementation — no legacy or intermediate script versions.
+Single canonical implementation â€” no legacy or intermediate script versions.
 """
 import numpy as np
 import pandas as pd
@@ -60,8 +60,8 @@ def _eligible_candidates(
         rows.append(
             {
                 "symbol": sym,
-                "close": close_px,
-                "ema21": ema21,
+                "close": round(close_px, 2),
+                "ema21": round(ema21, 2),
                 "ext_pct": round((ext_ratio - 1.0) * 100.0, 2),
                 "coppock": round(coppock, 3),
                 "coppock_accel": round(accel, 3),

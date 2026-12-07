@@ -1,9 +1,4 @@
-"""
-Self-contained market data downloader and monthly bar aggregator.
-Fetches OHLCV via yfinance, validates corporate actions / missing bars,
-and computes 21-month EMA and Coppock Curve indicators.
-"""
-import os
+﻿import os
 import time
 import numpy as np
 import pandas as pd
@@ -22,21 +17,25 @@ DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data")
 os.makedirs(DATA_DIR, exist_ok=True)
 
 
+def _extract_symbols(df: pd.DataFrame, market: str) -> list[str]:
+    col = next((c for c in df.columns if c.strip().lower() in ("symbol", "ticker", "tradingsymbol")), df.columns[0])
+    syms = df[col].dropna().astype(str).str.strip().unique().tolist()
+    if market == "NSE":
+        syms = [s if s.endswith(".NS") else f"{s}.NS" for s in syms if s]
+    return syms
+
+
 def get_universe_symbols(market: str) -> list[str]:
-    """Load full symbol universe from Drive CSV if available, else local/core list."""
     drive_file = "us_universe.csv" if market == "US" else "nse_universe.csv"
     df_drive = download_csv_if_exists(drive_file)
-    if df_drive is not None and "symbol" in df_drive.columns:
-        syms = df_drive["symbol"].dropna().astype(str).unique().tolist()
-        if market == "NSE":
-            syms = [s if s.endswith(".NS") else f"{s}.NS" for s in syms]
-        return syms
+    if df_drive is not None and not df_drive.empty:
+        return _extract_symbols(df_drive, market)
 
     local_csv = os.path.join(DATA_DIR, drive_file)
     if os.path.exists(local_csv):
         df_local = pd.read_csv(local_csv)
-        if "symbol" in df_local.columns:
-            return df_local["symbol"].dropna().astype(str).unique().tolist()
+        if not df_local.empty:
+            return _extract_symbols(df_local, market)
 
     return CORE_US_SYMBOLS if market == "US" else CORE_NSE_SYMBOLS
 
@@ -49,7 +48,6 @@ def compute_wma(series: pd.Series, period: int) -> pd.Series:
 
 
 def compute_indicators(monthly_df: pd.DataFrame) -> pd.DataFrame:
-    """Compute 21-month EMA, Coppock Curve, and MoM Coppock Acceleration."""
     df = monthly_df.copy().sort_index()
     close = df["Close"]
     df["EMA21"] = close.ewm(span=EMA_EXIT_PERIOD, adjust=False).mean()
@@ -67,12 +65,9 @@ def compute_indicators(monthly_df: pd.DataFrame) -> pd.DataFrame:
 def fetch_and_prepare_market_data(
     market: str, start_date: str = "2019-01-01", batch_size: int = 100
 ) -> dict[str, pd.DataFrame]:
-    """
-    Download daily OHLCV in batches, clean anomalies, compute 20-day median daily turnover,
-    and resample cleanly into completed monthly bars with indicators.
-    """
     symbols = get_universe_symbols(market)
     prepared: dict[str, pd.DataFrame] = {}
+    today_utc = pd.Timestamp.now(tz="UTC").tz_localize(None).normalize()
 
     for i in range(0, len(symbols), batch_size):
         batch = symbols[i : i + batch_size]
@@ -104,7 +99,7 @@ def fetch_and_prepare_market_data(
                     sub = raw[sym].copy()
 
                 sub = sub.dropna(subset=["Open", "High", "Low", "Close", "Volume"])
-                if len(sub) < 450:  # Need ~21+ months of history
+                if len(sub) < 450:
                     continue
 
                 sub["Dollar_Vol"] = sub["Close"] * sub["Volume"]
@@ -120,6 +115,10 @@ def fetch_and_prepare_market_data(
                         "Med_Turnover_20d": "last",
                     }
                 ).dropna(subset=["Open", "Close"])
+
+                # Drop in-progress current month if month-end has not yet passed
+                if not monthly.empty and monthly.index[-1] > today_utc:
+                    monthly = monthly.iloc[:-1]
 
                 if len(monthly) < 26:
                     continue
